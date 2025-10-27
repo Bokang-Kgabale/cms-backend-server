@@ -66,8 +66,22 @@ const pageCssMap = {
     'students': ['/assets/css/trailers.css', '/assets/css/services.css', '/assets/css/styles.css'],
     'video-productions': ['/assets/css/trailers.css', '/assets/css/services.css', '/assets/css/styles.css'],
     'film-productions': ['/assets/css/trailers.css', '/assets/css/services.css', '/assets/css/styles.css'],
+    'onceuponaconcept': ['/assets/css/styles.css', '/assets/css/services.css', '/assets/css/ouac.css', '/assets/css/carousel.css', '/assets/css/cursor.css'],
     'faq': ['/assets/css/faq.css', '/assets/css/styles.css'],
     'awards': ['/assets/css/styles.css', '/assets/css/about.css', '/assets/css/services.css']
+};
+
+// JavaScript mapping for different pages
+const pageJsMap = {
+    'index': ['/assets/js/script.js'],
+    'services': ['/assets/js/services.js'],
+    'trailers': ['/assets/js/trailers.js', '/assets/js/cursor.js'],
+    'students': ['/assets/js/trailers.js', '/assets/js/cursor.js'],
+    'video-productions': ['/assets/js/trailers.js', '/assets/js/cursor.js'],
+    'film-productions': ['/assets/js/trailers.js', '/assets/js/cursor.js'],
+    'onceuponaconcept': ['/assets/js/ouac.js', '/assets/js/carousel.js', '/assets/js/cursor.js', '/assets/js/services.js'],
+    'awards': ['/assets/js/awards.js'],
+    'blog': ['/assets/js/blog.js']
 };
 
 // Helper function to sanitize filename
@@ -84,16 +98,27 @@ function getSlugFromFilename(filename) {
 function generateCssLinks(cssFiles) {
     // Font Awesome CDN - included on every page
     const fontAwesomeLink = '    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css" rel="stylesheet">';
-    
+
     if (!cssFiles || cssFiles.length === 0) {
         return fontAwesomeLink;
     }
-    
-    const otherCssLinks = cssFiles.map(cssFile => 
+
+    const otherCssLinks = cssFiles.map(cssFile =>
         `    <link rel="stylesheet" href="${cssFile}">`
     ).join('\n');
-    
+
     return fontAwesomeLink + '\n' + otherCssLinks;
+}
+
+// Helper function to generate JS script tags
+function generateJsScripts(jsFiles) {
+    if (!jsFiles || jsFiles.length === 0) {
+        return '';
+    }
+
+    return jsFiles.map(jsFile =>
+        `    <script src="${jsFile}"></script>`
+    ).join('\n');
 }
 
 // Enhanced cpanelRequest with comprehensive debugging
@@ -152,6 +177,11 @@ async function cpanelRequest(endpoint, params = {}, method = 'GET') {
         console.log(`📩 Response status: ${response.status} ${response.statusText}`);
         
         const responseText = await response.text();
+        console.log(`📄 Response body (first 1000 chars):`);
+        console.log(responseText.substring(0, 1000));
+        if (responseText.length > 1000) {
+            console.log(`... (truncated, total ${responseText.length} chars)`);
+        }
 
         let result;
         try {
@@ -209,11 +239,13 @@ async function readFileFromCpanel(filename) {
         if (result.status === 1) {
             if (result.data && result.data.content !== undefined) {
                 console.log(`✅ Successfully read file: ${filename}`);
+                console.log(`📏 Content length: ${result.data.content.length} characters`);
                 console.log(`📖📖📖 File Read Complete 📖📖📖\n`);
                 return result.data.content;
             } else if (result.data && result.data.file && result.data.file.content !== undefined) {
                 // Alternative response format
                 console.log(`✅ Successfully read file (alternative format): ${filename}`);
+                console.log(`📏 Content length: ${result.data.file.content.length} characters`);
                 console.log(`📖📖📖 File Read Complete 📖📖📖\n`);
                 return result.data.file.content;
             }
@@ -369,13 +401,14 @@ app.post('/save', async (req, res) => {
 
         // Get slug from filename
         const slug = getSlugFromFilename(file);
-        
-        // Get CSS files for this page
+
+        // Get CSS and JS files for this page
         const cssFiles = pageCssMap[slug] || [];
-        
+        const jsFiles = pageJsMap[slug] || [];
+
         // Read original HTML file from cPanel
         const originalHtml = await readFileFromCpanel(file);
-        
+
         if (!originalHtml) {
             return res.status(404).json({
                 success: false,
@@ -383,15 +416,16 @@ app.post('/save', async (req, res) => {
             });
         }
 
-        // Generate CSS links
+        // Generate CSS links and JS scripts
         const cssLinks = generateCssLinks(cssFiles);
-        
-        // Create new body content
-        const newBodyContent = `<body>\n${content}\n</body>`;
-        
+        const jsScripts = generateJsScripts(jsFiles);
+
+        // Create new body content with JS scripts injected before closing body tag
+        const newBodyContent = `<body>\n${content}\n\n\n\n\n${jsScripts ? jsScripts + '\n\n' : ''}\n</body>`;
+
         // Replace body content in original HTML
         let mergedHtml = originalHtml.replace(/<body[^>]*>.*?<\/body>/is, newBodyContent);
-        
+
         // If no body tag existed, try to inject it
         if (mergedHtml === originalHtml) {
             if (originalHtml.includes('</body>')) {
@@ -409,7 +443,7 @@ app.post('/save', async (req, res) => {
                 mergedHtml = originalHtml + newBodyContent;
             }
         }
-        
+
         // Update or inject CSS links in the head section
         if (cssLinks) {
             // Try to replace existing CSS links or add them to head
@@ -419,7 +453,7 @@ app.post('/save', async (req, res) => {
                     /<link[^>]*rel=['"]\s*stylesheet\s*['"][^>]*>/gi,
                     ''
                 );
-                
+
                 // Add new CSS links before closing head tag
                 mergedHtml = mergedHtml.replace(
                     /<\/head>/i,
@@ -441,6 +475,7 @@ app.post('/save', async (req, res) => {
                 message: 'File saved successfully!',
                 slug: slug,
                 cssFiles: cssFiles,
+                jsFiles: jsFiles,
                 timestamp: new Date().toISOString()
             });
         } else {
