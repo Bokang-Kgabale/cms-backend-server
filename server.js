@@ -42,9 +42,6 @@ app.use((req, res, next) => {
 // Request logging middleware
 app.use((req, res, next) => {
     console.log(`${new Date().toISOString()} - ${req.method} ${req.url}`);
-    if (req.method === 'POST') {
-        console.log('Request body:', req.body);
-    }
     next();
 });
 
@@ -151,7 +148,6 @@ async function cpanelRequest(endpoint, params = {}, method = 'GET') {
         // Handle request body based on method
         if (method === 'POST') {
             requestOptions.body = new URLSearchParams(params).toString();
-            console.log(`📦 Request body: ${requestOptions.body}`);
         } else {
             // For GET requests, add params to URL
             const queryParams = new URLSearchParams(params).toString();
