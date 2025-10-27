@@ -152,11 +152,6 @@ async function cpanelRequest(endpoint, params = {}, method = 'GET') {
         console.log(`📩 Response status: ${response.status} ${response.statusText}`);
         
         const responseText = await response.text();
-        console.log(`📄 Response body (first 1000 chars):`);
-        console.log(responseText.substring(0, 1000));
-        if (responseText.length > 1000) {
-            console.log(`... (truncated, total ${responseText.length} chars)`);
-        }
 
         let result;
         try {
@@ -214,13 +209,11 @@ async function readFileFromCpanel(filename) {
         if (result.status === 1) {
             if (result.data && result.data.content !== undefined) {
                 console.log(`✅ Successfully read file: ${filename}`);
-                console.log(`📏 Content length: ${result.data.content.length} characters`);
                 console.log(`📖📖📖 File Read Complete 📖📖📖\n`);
                 return result.data.content;
             } else if (result.data && result.data.file && result.data.file.content !== undefined) {
                 // Alternative response format
                 console.log(`✅ Successfully read file (alternative format): ${filename}`);
-                console.log(`📏 Content length: ${result.data.file.content.length} characters`);
                 console.log(`📖📖📖 File Read Complete 📖📖📖\n`);
                 return result.data.file.content;
             }
